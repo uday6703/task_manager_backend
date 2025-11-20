@@ -7,6 +7,9 @@ const router = express.Router();
 
 router.use(protect);
 
+// Authorization helper: allow admins to bypass owner checks
+const isAdmin = (user) => user && user.role === 'admin';
+
 const taskValidation = [
   body('title').trim().notEmpty().withMessage('Title is required')
     .isLength({ max: 100 }).withMessage('Title cannot exceed 100 characters'),
@@ -20,7 +23,8 @@ router.get('/', async (req, res) => {
   try {
     const { status, priority, search, sortBy = 'createdAt', order = 'desc' } = req.query;
 
-    const query = { user: req.user._id };
+    // If admin, allow fetching all tasks; otherwise only their own tasks
+    const query = isAdmin(req.user) ? {} : { user: req.user._id };
 
     if (status) {
       query.status = status;
@@ -69,7 +73,7 @@ router.get('/:id', async (req, res) => {
       });
     }
 
-    if (task.user.toString() !== req.user._id.toString()) {
+    if (!isAdmin(req.user) && task.user.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         status: 'error',
         message: 'Not authorized to access this task'
@@ -156,7 +160,7 @@ router.put('/:id', taskValidation, async (req, res) => {
       });
     }
 
-    if (task.user.toString() !== req.user._id.toString()) {
+    if (!isAdmin(req.user) && task.user.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         status: 'error',
         message: 'Not authorized to update this task'
@@ -207,7 +211,8 @@ router.delete('/:id', async (req, res) => {
       });
     }
 
-    if (task.user.toString() !== req.user._id.toString()) {
+    // Allow admin to delete any task
+    if (!isAdmin(req.user) && task.user.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         status: 'error',
         message: 'Not authorized to delete this task'

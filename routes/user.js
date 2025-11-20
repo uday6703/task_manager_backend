@@ -2,6 +2,7 @@ const express = require('express');
 const { body, validationResult } = require('express-validator');
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
+const authorize = require('../middleware/authorize');
 
 const router = express.Router();
 
@@ -42,6 +43,40 @@ router.get('/profile', protect, async (req, res) => {
       status: 'error',
       message: 'Server error while fetching profile'
     });
+  }
+});
+
+// Admin: list all users
+router.get('/', protect, authorize('admin'), async (req, res) => {
+  try {
+    const users = await User.find().select('-password');
+    res.json({ status: 'success', count: users.length, data: { users } });
+  } catch (error) {
+    console.error('List users error:', error);
+    res.status(500).json({ status: 'error', message: 'Server error while listing users' });
+  }
+});
+
+// Admin: update a user's role (promote/demote)
+router.put('/:id/role', protect, authorize('admin'), async (req, res) => {
+  try {
+    const { role } = req.body;
+    if (!role || !['user', 'admin'].includes(role)) {
+      return res.status(400).json({ status: 'error', message: "Invalid role. Allowed: 'user', 'admin'" });
+    }
+
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ status: 'error', message: 'User not found' });
+    }
+
+    user.role = role;
+    await user.save();
+
+    res.json({ status: 'success', message: 'User role updated', data: { user: { id: user._id, email: user.email, role: user.role } } });
+  } catch (error) {
+    console.error('Update user role error:', error);
+    res.status(500).json({ status: 'error', message: 'Server error while updating user role' });
   }
 });
 

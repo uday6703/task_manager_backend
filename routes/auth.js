@@ -43,7 +43,8 @@ router.post('/register', registerValidation, async (req, res) => {
     const user = await User.create({
       name,
       email,
-      password
+      password,
+      // role defaults to 'user' — do not allow client to set role during registration
     });
 
     const token = generateToken(user._id);
@@ -58,6 +59,7 @@ router.post('/register', registerValidation, async (req, res) => {
           email: user.email,
           bio: user.bio,
           avatar: user.avatar,
+          role: user.role,
           createdAt: user.createdAt
         },
         token
@@ -115,6 +117,7 @@ router.post('/login', loginValidation, async (req, res) => {
           email: user.email,
           bio: user.bio,
           avatar: user.avatar,
+          role: user.role,
           createdAt: user.createdAt
         },
         token
